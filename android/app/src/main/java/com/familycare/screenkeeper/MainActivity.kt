@@ -1,0 +1,143 @@
+package com.familycare.screenkeeper
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.admin.DevicePolicyManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.familycare.screenkeeper.databinding.ActivityMainBinding
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+
+    private val notifPermLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        binding.serverUrl.setText(Prefs.serverUrl(this))
+        binding.token.setText(Prefs.token(this))
+        binding.deviceName.setText(Prefs.deviceName(this).ifEmpty { Build.MODEL })
+
+        binding.btnAdmin.setOnClickListener { requestDeviceAdmin() }
+        binding.btnWriteSettings.setOnClickListener { requestWriteSettings() }
+        binding.btnBattery.setOnClickListener { requestIgnoreBattery() }
+        binding.btnStart.setOnClickListener { saveAndStart() }
+        binding.btnStop.setOnClickListener {
+            PollingService.stop(this)
+            Toast.makeText(this, "已停止", Toast.LENGTH_SHORT).show()
+            refreshStatus()
+        }
+        binding.btnTestLock.setOnClickListener {
+            if (LockController.lockNow(this)) {
+                Toast.makeText(this, "已息屏", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "请先开启设备管理员", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        maybeRequestNotifications()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshStatus()
+    }
+
+    private fun saveAndStart() {
+        val url = binding.serverUrl.text?.toString()?.trim().orEmpty()
+        val token = binding.token.text?.toString().orEmpty()
+        val name = binding.deviceName.text?.toString()?.trim().orEmpty()
+
+        if (url.isEmpty() || token.isEmpty()) {
+            Toast.makeText(this, "请填写服务器地址和访问口令", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            Toast.makeText(this, "服务器地址需以 http:// 或 https:// 开头", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        Prefs.saveConfig(this, url, token, name.ifEmpty { Build.MODEL })
+        PollingService.start(this)
+        Toast.makeText(this, "已启动后台服务", Toast.LENGTH_SHORT).show()
+        refreshStatus()
+    }
+
+    private fun requestDeviceAdmin() {
+        if (LockController.isAdminActive(this)) {
+            Toast.makeText(this, "设备管理员已开启", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+            putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, LockController.adminComponent(this@MainActivity))
+            putExtra(
+                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                "开启后本应用才能远程关闭屏幕（息屏）。",
+            )
+        }
+        startActivity(intent)
+    }
+
+    @SuppressLint("InlinedApi")
+    private fun requestWriteSettings() {
+        if (LockController.canWriteSettings(this)) {
+            Toast.makeText(this, "已可修改系统设置", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = Intent(
+            Settings.ACTION_MANAGE_WRITE_SETTINGS,
+            Uri.parse("package:$packageName"),
+        )
+        startActivity(intent)
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun requestIgnoreBattery() {
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        if (pm.isIgnoringBatteryOptimizations(packageName)) {
+            Toast.makeText(this, "电池优化已关闭", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val intent = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:$packageName"),
+        )
+        startActivity(intent)
+    }
+
+    private fun maybeRequestNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun refreshStatus() {
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        fun mark(ok: Boolean) = if (ok) "✓" else "✗"
+        val sb = StringBuilder()
+        sb.appendLine("设备 ID: ${Prefs.deviceId(this)}")
+        sb.appendLine("后台服务: ${if (Prefs.isRunning(this)) "运行中" else "已停止"}")
+        sb.appendLine("${mark(LockController.isAdminActive(this))} 设备管理员（息屏）")
+        sb.appendLine("${mark(LockController.canWriteSettings(this))} 修改系统设置（亮度）")
+        sb.appendLine("${mark(pm.isIgnoringBatteryOptimizations(packageName))} 已忽略电池优化")
+        binding.status.text = sb.toString().trim()
+    }
+}
