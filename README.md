@@ -4,10 +4,10 @@
 
 典型场景：家人睡着后手机还亮着、视频一直放，走近就会吵醒他。用它可以从自己的手机/电脑上，**安静地远程把对方屏幕关掉或调暗**，不必走过去碰他的手机。
 
-系统由两部分组成：
+系统由两部分组成（**monorepo**）：
 
-- **控制服务端 + 网页控制台**（本仓库根目录，Next.js）：你打开网页发指令、看设备状态。
-- **安卓 App**（`android/` 目录，Kotlin）：装在目标手机上，后台轮询服务端并执行息屏 / 调亮度 / 定时息屏。
+- **控制服务端 + 网页控制台**（`web/`，Next.js）：你打开网页发指令、看设备状态。
+- **安卓 App**（`android/`，Kotlin）：装在目标手机上，后台轮询服务端并执行息屏 / 调亮度 / 定时息屏。
 
 手机与控制台通过一个**共享访问口令**（`CONTROL_TOKEN`）互相认证。
 
@@ -30,6 +30,7 @@
 需要 Node.js 18+。
 
 ```bash
+cd web
 npm install
 CONTROL_TOKEN=你的口令 npm run dev
 ```
@@ -41,6 +42,7 @@ CONTROL_TOKEN=你的口令 npm run dev
 生产模式：
 
 ```bash
+cd web
 npm run build
 CONTROL_TOKEN=你的口令 npm start
 ```
@@ -59,9 +61,30 @@ CONTROL_TOKEN=你的口令 npm start
 
 ## 二、构建并安装安卓 App
 
-用 **Android Studio**（Giraffe 或更新版本）打开 `android/` 目录，等待 Gradle 同步完成，然后 `Build > Build Bundle(s) / APK(s) > Build APK(s)`，把生成的 APK 装到目标手机（需允许“安装未知来源应用”）。
+仓库已包含 Gradle Wrapper，两种方式都可以：
 
-> 仓库未包含 Gradle Wrapper 的 jar 二进制；Android Studio 打开时会自动补全。若用命令行构建，先在 `android/` 目录执行 `gradle wrapper` 生成 wrapper 后再 `./gradlew assembleDebug`。
+**A. 命令行构建（推荐，Mac / Linux 通用）**
+
+前置：安装 JDK 17（Mac 可 `brew install --cask temurin@17`）和 Android SDK。
+最省事的方式是装 Android Studio，SDK 会自动就绪；或用命令行工具（见下）。
+
+```bash
+cd android
+# 告诉 Gradle 你的 Android SDK 位置（Mac 上 Android Studio 默认装在这里）
+echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
+./gradlew assembleDebug
+```
+
+产物在 `android/app/build/outputs/apk/debug/app-debug.apk`，用数据线或 `adb install` 装到目标手机（需允许“安装未知来源应用”）。
+
+> 若没有 Android Studio，可只装命令行 SDK：下载 [commandline-tools](https://developer.android.com/studio#command-line-tools-only)，解压到 `~/Library/Android/sdk/cmdline-tools/latest`，然后
+> `yes | sdkmanager --licenses && sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"`，
+> 并把 `sdk.dir` 指向 `~/Library/Android/sdk`。
+
+**B. Android Studio**
+
+用 Android Studio（Giraffe 或更新版本）打开 `android/` 目录，等待 Gradle 同步完成，然后
+`Build > Build Bundle(s) / APK(s) > Build APK(s)`。
 
 ### 在目标手机上配置
 
@@ -95,15 +118,15 @@ CONTROL_TOKEN=你的口令 npm start
 
 本工具为**家庭内帮助家人**设计。请仅在征得对方同意、或对你有监护权的设备上使用；未经同意控制他人手机可能违法。息屏依赖安卓“设备管理员”能力，卸载前需先在系统设置中停用设备管理员。
 
-## 目录结构
+## 目录结构（monorepo）
 
 ```
 .
-├── src/                     # Next.js 控制服务端 + 网页控制台
-│   ├── app/api/             # 轮询 / 指令 / 定时 / 设备列表 接口
-│   ├── app/page.tsx         # 控制台页面
-│   ├── components/          # 设备卡片
-│   └── lib/                 # 存储、鉴权、客户端请求
+├── web/                     # Next.js 控制服务端 + 网页控制台
+│   ├── src/app/api/         # 轮询 / 指令 / 定时 / 设置 / 设备列表 接口
+│   ├── src/app/page.tsx     # 控制台页面
+│   ├── src/components/      # 设备卡片
+│   └── src/lib/             # 存储、鉴权、客户端请求
 └── android/                 # 安卓 App (Kotlin)
     └── app/src/main/java/com/familycare/screenkeeper/
 ```
