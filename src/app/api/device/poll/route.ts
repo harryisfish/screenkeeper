@@ -44,5 +44,6 @@ export async function POST(req: NextRequest) {
     config: { pollIntervalSec: POLL_INTERVAL_SEC },
     commands,
     schedule: device.schedule,
+    settings: device.settings,
   });
 }

@@ -10,7 +10,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val kind = intent.getStringExtra(ScheduleManager.EXTRA_KIND)
         Log.i("AlarmReceiver", "alarm fired: $kind")
-        LockController.lockNow(context)
+        LockController.performScreenOff(context)
         // Re-arm so the daily alarm rolls to tomorrow and past one-offs are dropped.
         ScheduleManager.rearm(context)
     }

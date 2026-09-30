@@ -16,6 +16,8 @@ data class PollResult(
     val dailyEnabled: Boolean,
     val dailyTime: String?,
     val onceAtMs: Long,
+    val pauseMediaOnLock: Boolean,
+    val muteOnLock: Boolean,
 )
 
 data class Command(val type: String, val value: Int?)
@@ -92,7 +94,11 @@ object ApiClient {
                 schedule.optLong("onceAtMs", 0L)
             else 0L
 
-        return PollResult(interval, cmds, dailyEnabled, dailyTime, onceAtMs)
+        val settings = json.optJSONObject("settings")
+        val pauseMedia = settings?.optBoolean("pauseMediaOnLock", true) ?: true
+        val mute = settings?.optBoolean("muteOnLock", false) ?: false
+
+        return PollResult(interval, cmds, dailyEnabled, dailyTime, onceAtMs, pauseMedia, mute)
     }
 
     private fun batteryLevel(context: Context): Int? {

@@ -5,6 +5,7 @@ import {
   DeviceView,
   sendCommand,
   updateSchedule,
+  updateSettings,
   renameDevice,
   deleteDevice,
 } from "@/lib/client";
@@ -235,6 +236,37 @@ export default function DeviceCard({
             保存时间
           </button>
         </div>
+      </div>
+
+      {/* Screen-off behavior */}
+      <div className="mt-5 border-t border-slate-800 pt-4">
+        <div className="mb-2 text-sm text-slate-300">息屏时同时</div>
+        <label className="flex items-center justify-between py-1.5 text-sm">
+          <span className="text-slate-400">暂停正在播放的媒体</span>
+          <input
+            type="checkbox"
+            checked={device.settings.pauseMediaOnLock}
+            onChange={(e) =>
+              run("settings", () =>
+                updateSettings(device.id, { pauseMediaOnLock: e.target.checked }),
+              )
+            }
+            className="h-4 w-4 accent-sky-500"
+          />
+        </label>
+        <label className="flex items-center justify-between py-1.5 text-sm">
+          <span className="text-slate-400">静音（媒体音量）</span>
+          <input
+            type="checkbox"
+            checked={device.settings.muteOnLock}
+            onChange={(e) =>
+              run("settings", () =>
+                updateSettings(device.id, { muteOnLock: e.target.checked }),
+              )
+            }
+            className="h-4 w-4 accent-sky-500"
+          />
+        </label>
       </div>
     </div>
   );

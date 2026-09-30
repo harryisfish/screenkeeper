@@ -86,6 +86,7 @@ CONTROL_TOKEN=你的口令 npm start
 - **屏幕亮度**：拖动滑块或用快捷档位（最暗 / 30% / 70% / 100%）。
 - **定时息屏（一次性）**：5 / 15 / 30 / 60 分钟后自动息屏。
 - **每天定时息屏**：设置每天固定时间（如 23:30）自动息屏。
+- **息屏时同时**：可勾选「暂停正在播放的媒体」（发送媒体暂停键，视频/音乐会停）和「静音（媒体音量）」；对立即息屏和定时息屏都生效。
 - 重命名 / 删除设备。
 
 ---
@@ -110,4 +111,4 @@ CONTROL_TOKEN=你的口令 npm start
 ## 技术栈
 
 - 服务端：Next.js 16、TypeScript、Tailwind CSS 4（文件存储，无需数据库）。
-- 安卓：Kotlin、DevicePolicyManager（息屏）、Settings.System（亮度）、AlarmManager（定时）、前台服务（轮询）。
+- 安卓：Kotlin、DevicePolicyManager（息屏）、Settings.System（亮度）、AudioManager（暂停媒体/静音）、AlarmManager（定时）、前台服务（轮询）。

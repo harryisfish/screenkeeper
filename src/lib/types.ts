@@ -24,15 +24,28 @@ export interface DeviceStatus {
   screenOn?: boolean;
 }
 
+/** How the phone should behave whenever it turns the screen off. */
+export interface DeviceSettings {
+  /** Send a media-pause key so a playing video/music stops on screen-off. */
+  pauseMediaOnLock: boolean;
+  /** Mute the media volume on screen-off. */
+  muteOnLock: boolean;
+}
+
 export interface Device {
   id: string;
   name: string;
   lastSeenMs: number;
   status: DeviceStatus;
   schedule: Schedule;
+  settings: DeviceSettings;
   pending: Command[];
 }
 
 export function emptySchedule(): Schedule {
   return { dailyEnabled: false, dailyTime: null, onceAtMs: null };
+}
+
+export function defaultSettings(): DeviceSettings {
+  return { pauseMediaOnLock: true, muteOnLock: false };
 }

@@ -50,6 +50,7 @@ class PollingService : Service() {
             if (result != null) {
                 intervalMs = result.pollIntervalSec.coerceIn(2, 60) * 1000L
                 for (cmd in result.commands) execute(cmd)
+                Prefs.setLockBehavior(this, result.pauseMediaOnLock, result.muteOnLock)
                 ScheduleManager.apply(
                     this,
                     result.dailyEnabled,
@@ -66,7 +67,7 @@ class PollingService : Service() {
 
     private fun execute(cmd: Command) {
         when (cmd.type) {
-            "lock" -> LockController.lockNow(this)
+            "lock" -> LockController.performScreenOff(this)
             "brightness" -> cmd.value?.let { LockController.setBrightnessPercent(this, it) }
         }
     }

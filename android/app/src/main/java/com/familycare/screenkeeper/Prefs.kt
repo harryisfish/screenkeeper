@@ -50,6 +50,19 @@ object Prefs {
             .apply()
     }
 
+    fun setLockBehavior(context: Context, pauseMedia: Boolean, mute: Boolean) {
+        sp(context).edit()
+            .putBoolean("pauseMediaOnLock", pauseMedia)
+            .putBoolean("muteOnLock", mute)
+            .apply()
+    }
+
+    fun pauseMediaOnLock(context: Context): Boolean =
+        sp(context).getBoolean("pauseMediaOnLock", true)
+
+    fun muteOnLock(context: Context): Boolean =
+        sp(context).getBoolean("muteOnLock", false)
+
     fun dailyEnabled(context: Context): Boolean =
         sp(context).getBoolean("dailyEnabled", false)
 

@@ -17,6 +17,10 @@ export interface DeviceView {
     dailyTime: string | null;
     onceAtMs: number | null;
   };
+  settings: {
+    pauseMediaOnLock: boolean;
+    muteOnLock: boolean;
+  };
 }
 
 const TOKEN_KEY = "screen-control-token";
@@ -73,8 +77,17 @@ export async function updateSchedule(
   });
 }
 
-export async function renameDevice(deviceId: string, name: string) {
-  return req("/api/devices", {
+export async function updateSettings(
+  deviceId: string,
+  patch: { pauseMediaOnLock?: boolean; muteOnLock?: boolean },
+) {
+  return req("/api/settings", {
+    method: "POST",
+    body: JSON.stringify({ deviceId, ...patch }),
+  });
+}
+
+export async function renameDevice(deviceId: string, name: string) {  return req("/api/devices", {
     method: "PATCH",
     body: JSON.stringify({ deviceId, name }),
   });

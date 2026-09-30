@@ -1,6 +1,6 @@
 import { promises as fs } from "fs";
 import path from "path";
-import { Device, DeviceStatus, Command, Schedule, emptySchedule } from "./types";
+import { Device, DeviceStatus, Command, Schedule, DeviceSettings, emptySchedule, defaultSettings } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), ".data");
 const DATA_FILE = path.join(DATA_DIR, "devices.json");
@@ -80,8 +80,11 @@ export async function upsertDevice(
     lastSeenMs: 0,
     status: {},
     schedule: emptySchedule(),
+    settings: defaultSettings(),
     pending: [],
   };
+  // Backfill settings for records saved before this field existed.
+  if (!device.settings) device.settings = defaultSettings();
   device.lastSeenMs = Date.now();
   if (name) device.name = name;
   device.status = { ...device.status, ...status };
@@ -123,6 +126,18 @@ export async function setSchedule(
   const device = state().devices[id];
   if (!device) return null;
   device.schedule = { ...device.schedule, ...patch };
+  scheduleSave();
+  return device;
+}
+
+export async function setSettings(
+  id: string,
+  patch: Partial<DeviceSettings>,
+): Promise<Device | null> {
+  await load();
+  const device = state().devices[id];
+  if (!device) return null;
+  device.settings = { ...defaultSettings(), ...device.settings, ...patch };
   scheduleSave();
   return device;
 }
