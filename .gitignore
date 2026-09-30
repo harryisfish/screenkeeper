@@ -44,3 +44,7 @@ next-env.d.ts
 .data/
 
 !.env.example
+
+# scaffold notes
+AGENTS.md
+CLAUDE.md
