@@ -94,6 +94,13 @@
             android:layout_marginTop="8dp"
             android:text="③ 关闭电池优化（保持后台常驻）" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnNotification"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="④ 允许微信通知触发息屏" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

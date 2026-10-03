@@ -35,6 +35,9 @@ class MainActivity : AppCompatActivity() {
         binding.btnAdmin.setOnClickListener { requestDeviceAdmin() }
         binding.btnWriteSettings.setOnClickListener { requestWriteSettings() }
         binding.btnBattery.setOnClickListener { requestIgnoreBattery() }
+        binding.btnNotification.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
         binding.btnStart.setOnClickListener { saveAndStart() }
         binding.btnStop.setOnClickListener {
             PollingService.stop(this)
@@ -138,6 +141,12 @@ class MainActivity : AppCompatActivity() {
         sb.appendLine("${mark(LockController.isAdminActive(this))} 设备管理员（息屏）")
         sb.appendLine("${mark(LockController.canWriteSettings(this))} 修改系统设置（亮度）")
         sb.appendLine("${mark(pm.isIgnoringBatteryOptimizations(packageName))} 已忽略电池优化")
+        sb.appendLine("${mark(isNotificationAccessEnabled())} 微信通知触发")
         binding.status.text = sb.toString().trim()
     }
+
+    private fun isNotificationAccessEnabled(): Boolean =
+        Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+            ?.split(":")
+            ?.any { it.startsWith("$packageName/") } == true
 }
