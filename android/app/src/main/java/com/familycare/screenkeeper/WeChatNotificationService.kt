@@ -20,9 +20,9 @@ class WeChatNotificationService : NotificationListenerService() {
         if (!matches(title, body, Prefs.wechatSender(this))) return
         val notificationId = "${sbn.key}:${sbn.notification.`when`}"
         if (notificationId == lastNotificationId) return
+        lastNotificationId = notificationId
         val now = System.currentTimeMillis()
         if (now - lastTriggerMs < COOLDOWN_MS) return
-        lastNotificationId = notificationId
         lastTriggerMs = now
         Log.i(TAG, "accepted WeChat screen-off notification")
         LockController.performScreenOff(this)
@@ -40,16 +40,23 @@ class WeChatNotificationService : NotificationListenerService() {
         private val UNREAD_PREFIX_REGEX = Regex("""^\[\d+条\]""")
 
         fun matches(title: String?, body: String, sender: String): Boolean {
-            val normalized = body
-                .replace(UNREAD_PREFIX_REGEX, "")
-                .filterNot { it.isWhitespace() }
+            var remaining = body.replace(UNREAD_PREFIX_REGEX, "").trimStart()
+            val trimmedTitle = title?.trim().orEmpty()
+            if (trimmedTitle.isNotEmpty()) {
+                remaining = when {
+                    remaining.startsWith("$trimmedTitle:") -> remaining.removePrefix("$trimmedTitle:")
+                    remaining.startsWith("$trimmedTitle：") -> remaining.removePrefix("$trimmedTitle：")
+                    else -> remaining
+                }
+            }
+            val normalized = remaining.filterNot { it.isWhitespace() }
             val hasKeyword =
                 normalized.equals("SCREEN_OFF", ignoreCase = true) ||
                     normalized == "息屏管家:息屏" ||
                     normalized == "息屏管家：息屏"
             if (!hasKeyword) return false
             val expectedSender = sender.trim()
-            if (expectedSender.isNotEmpty() && title?.trim() != expectedSender) return false
+            if (expectedSender.isNotEmpty() && trimmedTitle != expectedSender) return false
             return true
         }
 

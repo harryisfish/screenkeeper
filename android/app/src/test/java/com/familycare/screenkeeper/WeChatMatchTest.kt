@@ -36,6 +36,18 @@ class WeChatMatchTest {
     }
 
     @Test
+    fun matchesWithTitleSenderPrefix() {
+        assertTrue(WeChatNotificationService.matches("爸爸", "[2条]爸爸: SCREEN_OFF", ""))
+        assertTrue(WeChatNotificationService.matches("爸爸", "爸爸：息屏管家：息屏", ""))
+    }
+
+    @Test
+    fun rejectsMismatchedSenderPrefix() {
+        assertFalse(WeChatNotificationService.matches("家庭群", "张三: SCREEN_OFF", ""))
+        assertFalse(WeChatNotificationService.matches("爸爸", "[3条]妈妈: SCREEN_OFF", ""))
+    }
+
+    @Test
     fun rejectsSubstringSentenceAndGroupMessages() {
         assertFalse(WeChatNotificationService.matches("爸爸", "请 SCREEN_OFF 谢谢", ""))
         assertFalse(WeChatNotificationService.matches("家人群", "张三: SCREEN_OFF", ""))
