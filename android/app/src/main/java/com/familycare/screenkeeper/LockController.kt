@@ -45,6 +45,10 @@ object LockController {
      * the per-device behavior (pause media / mute) and then locks the screen.
      */
     fun performScreenOff(context: Context): Boolean {
+        if (!isAdminActive(context)) {
+            Log.w(TAG, "performScreenOff ignored: device admin not active")
+            return false
+        }
         if (Prefs.pauseMediaOnLock(context)) pauseMedia(context)
         if (Prefs.muteOnLock(context)) muteMedia(context)
         return lockNow(context)

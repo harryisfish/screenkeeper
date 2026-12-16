@@ -9,19 +9,20 @@ import android.util.Log
 /** Optional China-friendly trigger for an explicit WeChat notification command. */
 class WeChatNotificationService : NotificationListenerService() {
     private var lastTriggerMs = 0L
+    private var lastNotificationId: String? = null
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName != WECHAT_PACKAGE) return
         val extras = sbn.notification.extras ?: return
         val title = extras.getCharSequence("android.title")?.toString()
-        val text = listOf(
-            title,
-            extras.getCharSequence("android.text"),
-            extras.getCharSequence("android.bigText"),
-        ).filterNotNull().joinToString(" ")
-        if (!matches(title, text, Prefs.wechatSender(this))) return
+        val body = extras.getCharSequence("android.text")?.toString()?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence("android.bigText")?.toString().orEmpty()
+        if (!matches(title, body, Prefs.wechatSender(this))) return
+        val notificationId = "${sbn.key}:${sbn.notification.`when`}"
+        if (notificationId == lastNotificationId) return
         val now = System.currentTimeMillis()
         if (now - lastTriggerMs < COOLDOWN_MS) return
+        lastNotificationId = notificationId
         lastTriggerMs = now
         Log.i(TAG, "accepted WeChat screen-off notification")
         LockController.performScreenOff(this)
@@ -36,12 +37,16 @@ class WeChatNotificationService : NotificationListenerService() {
         private const val TAG = "WeChatNotification"
         private const val WECHAT_PACKAGE = "com.tencent.mm"
         private const val COOLDOWN_MS = 10_000L
+        private val UNREAD_PREFIX_REGEX = Regex("""^\[\d+条\]""")
 
-        fun matches(title: String?, text: String, sender: String): Boolean {
+        fun matches(title: String?, body: String, sender: String): Boolean {
+            val normalized = body
+                .replace(UNREAD_PREFIX_REGEX, "")
+                .filterNot { it.isWhitespace() }
             val hasKeyword =
-                text.contains("SCREEN_OFF", ignoreCase = true) ||
-                    text.contains("息屏管家:息屏") ||
-                    text.contains("息屏管家：息屏")
+                normalized.equals("SCREEN_OFF", ignoreCase = true) ||
+                    normalized == "息屏管家:息屏" ||
+                    normalized == "息屏管家：息屏"
             if (!hasKeyword) return false
             val expectedSender = sender.trim()
             if (expectedSender.isNotEmpty() && title?.trim() != expectedSender) return false

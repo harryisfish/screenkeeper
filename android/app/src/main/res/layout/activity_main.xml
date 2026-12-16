@@ -22,7 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="两种用法：\n• 只用微信（无需服务器）：开启下方 ① 设备管理员 和 ④ 微信通知触发，之后用微信给这台手机发“SCREEN_OFF”即可息屏。\n• 连接服务器：填写服务器地址与口令，授予权限后启动后台服务，用网页控制台操作。"
+            android:text="两种用法：\n• 只用微信（无需服务器）：开启下方 ① 设备管理员 和 ④ 微信通知触发，之后用微信私聊给这台手机单独发送“SCREEN_OFF”（或“息屏管家:息屏”）即可息屏（需整条消息完全匹配，群聊不触发）。\n• 连接服务器：填写服务器地址与口令，授予权限后启动后台服务，用网页控制台操作。"
             android:textSize="13sp" />
 
         <TextView

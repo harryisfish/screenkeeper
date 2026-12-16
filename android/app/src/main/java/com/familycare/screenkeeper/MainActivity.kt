@@ -52,6 +52,7 @@ class MainActivity : AppCompatActivity() {
             PollingService.stop(this)
             Toast.makeText(this, "已停止", Toast.LENGTH_SHORT).show()
             refreshStatus()
+            syncLockBehaviorSwitches()
         }
         binding.btnTestLock.setOnClickListener {
             if (LockController.lockNow(this)) {
@@ -74,10 +75,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncLockBehaviorSwitches() {
+        val editable = !Prefs.isRunning(this)
         binding.switchPauseMedia.setOnCheckedChangeListener(null)
         binding.switchMute.setOnCheckedChangeListener(null)
         binding.switchPauseMedia.isChecked = Prefs.pauseMediaOnLock(this)
         binding.switchMute.isChecked = Prefs.muteOnLock(this)
+        binding.switchPauseMedia.isEnabled = editable
+        binding.switchMute.isEnabled = editable
         val listener = CompoundButton.OnCheckedChangeListener { _, _ ->
             Prefs.setLockBehavior(
                 this,
@@ -107,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         PollingService.start(this)
         Toast.makeText(this, "已启动后台服务", Toast.LENGTH_SHORT).show()
         refreshStatus()
+        syncLockBehaviorSwitches()
     }
 
     private fun requestDeviceAdmin() {
