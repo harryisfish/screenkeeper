@@ -74,4 +74,10 @@ object Prefs {
 
     fun isConfigured(context: Context): Boolean =
         serverUrl(context).isNotEmpty() && token(context).isNotEmpty()
+
+    fun wechatSender(context: Context): String =
+        sp(context).getString("wechatSender", "")!!.trim()
+
+    fun setWechatSender(context: Context, value: String) =
+        sp(context).edit().putString("wechatSender", value.trim()).apply()
 }

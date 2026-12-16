@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.CompoundButton
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -28,6 +29,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        binding.wechatSender.setText(Prefs.wechatSender(this))
         binding.serverUrl.setText(Prefs.serverUrl(this))
         binding.token.setText(Prefs.token(this))
         binding.deviceName.setText(Prefs.deviceName(this).ifEmpty { Build.MODEL })
@@ -37,6 +39,13 @@ class MainActivity : AppCompatActivity() {
         binding.btnBattery.setOnClickListener { requestIgnoreBattery() }
         binding.btnNotification.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        binding.btnSaveWechat.setOnClickListener {
+            val sender = binding.wechatSender.text?.toString()?.trim().orEmpty()
+            Prefs.setWechatSender(this, sender)
+            binding.wechatSender.setText(sender)
+            Toast.makeText(this, "已保存微信设置", Toast.LENGTH_SHORT).show()
+            refreshStatus()
         }
         binding.btnStart.setOnClickListener { saveAndStart() }
         binding.btnStop.setOnClickListener {
@@ -57,7 +66,27 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        syncLockBehaviorSwitches()
+        if (isNotificationAccessEnabled()) {
+            WeChatNotificationService.rebind(this)
+        }
         refreshStatus()
+    }
+
+    private fun syncLockBehaviorSwitches() {
+        binding.switchPauseMedia.setOnCheckedChangeListener(null)
+        binding.switchMute.setOnCheckedChangeListener(null)
+        binding.switchPauseMedia.isChecked = Prefs.pauseMediaOnLock(this)
+        binding.switchMute.isChecked = Prefs.muteOnLock(this)
+        val listener = CompoundButton.OnCheckedChangeListener { _, _ ->
+            Prefs.setLockBehavior(
+                this,
+                binding.switchPauseMedia.isChecked,
+                binding.switchMute.isChecked,
+            )
+        }
+        binding.switchPauseMedia.setOnCheckedChangeListener(listener)
+        binding.switchMute.setOnCheckedChangeListener(listener)
     }
 
     private fun saveAndStart() {
@@ -141,7 +170,9 @@ class MainActivity : AppCompatActivity() {
         sb.appendLine("${mark(LockController.isAdminActive(this))} 设备管理员（息屏）")
         sb.appendLine("${mark(LockController.canWriteSettings(this))} 修改系统设置（亮度）")
         sb.appendLine("${mark(pm.isIgnoringBatteryOptimizations(packageName))} 已忽略电池优化")
-        sb.appendLine("${mark(isNotificationAccessEnabled())} 微信通知触发")
+        val sender = Prefs.wechatSender(this)
+        val senderLabel = if (sender.isNotEmpty()) "仅限：$sender" else "任何人"
+        sb.appendLine("${mark(isNotificationAccessEnabled())} 微信通知触发（$senderLabel）")
         binding.status.text = sb.toString().trim()
     }
 
