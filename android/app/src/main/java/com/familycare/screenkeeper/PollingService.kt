@@ -27,6 +27,7 @@ class PollingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var loopJob: Job? = null
+    private var inForeground = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -45,10 +46,13 @@ class PollingService : Service() {
         val initialText = if (configured) "正在连接服务器…" else "待命中：微信触发（未连接服务器）"
         try {
             ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(initialText), fgType)
+            inForeground = true
         } catch (e: Exception) {
             Log.w(TAG, "startForeground failed: ${e.message}")
-            stopSelf()
-            return START_NOT_STICKY
+            if (!inForeground) {
+                stopSelf()
+                return START_NOT_STICKY
+            }
         }
         Prefs.setRunning(this, true)
         // Re-arm any persisted schedule immediately in case of a cold start.
