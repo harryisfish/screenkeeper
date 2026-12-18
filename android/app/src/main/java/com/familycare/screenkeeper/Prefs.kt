@@ -42,6 +42,12 @@ object Prefs {
     fun isRunning(context: Context): Boolean =
         sp(context).getBoolean("running", false)
 
+    fun userStopped(context: Context): Boolean =
+        sp(context).getBoolean("userStopped", false)
+
+    fun setUserStopped(context: Context, value: Boolean) =
+        sp(context).edit().putBoolean("userStopped", value).apply()
+
     fun setSchedule(context: Context, dailyEnabled: Boolean, dailyTime: String?, onceAtMs: Long) {
         sp(context).edit()
             .putBoolean("dailyEnabled", dailyEnabled)

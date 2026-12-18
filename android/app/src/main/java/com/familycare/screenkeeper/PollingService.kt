@@ -40,11 +40,13 @@ class PollingService : Service() {
         } else {
             0
         }
-        ServiceCompat.startForeground(this, NOTIF_ID, buildNotification("正在连接服务器…"), fgType)
+        val configured = Prefs.isConfigured(this)
+        val initialText = if (configured) "正在连接服务器…" else "待命中：微信触发（未连接服务器）"
+        ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(initialText), fgType)
         Prefs.setRunning(this, true)
         // Re-arm any persisted schedule immediately in case of a cold start.
         ScheduleManager.rearm(this)
-        if (loopJob == null || loopJob?.isActive != true) {
+        if (configured && (loopJob == null || loopJob?.isActive != true)) {
             loopJob = scope.launch { pollLoop() }
         }
         return START_STICKY
@@ -115,6 +117,10 @@ class PollingService : Service() {
     companion object {
         private const val CHANNEL_ID = "screenkeeper_service"
         private const val NOTIF_ID = 42
+
+        fun shouldRun(context: Context): Boolean =
+            !Prefs.userStopped(context) &&
+                (Prefs.isConfigured(context) || WeChatNotificationService.isEnabled(context))
 
         fun start(context: Context) {
             val intent = Intent(context, PollingService::class.java)

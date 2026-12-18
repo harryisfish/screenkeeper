@@ -5,6 +5,7 @@ import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import androidx.core.app.NotificationManagerCompat
 
 /** Optional China-friendly trigger for an explicit WeChat notification command. */
 class WeChatNotificationService : NotificationListenerService() {
@@ -59,6 +60,9 @@ class WeChatNotificationService : NotificationListenerService() {
             if (expectedSender.isNotEmpty() && trimmedTitle != expectedSender) return false
             return true
         }
+
+        fun isEnabled(context: Context): Boolean =
+            NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
         fun rebind(context: Context) {
             try {

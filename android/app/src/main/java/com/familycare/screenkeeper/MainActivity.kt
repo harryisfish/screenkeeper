@@ -3,6 +3,7 @@ package com.familycare.screenkeeper
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -10,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import android.widget.CompoundButton
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +42,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnNotification.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+        binding.btnVivoSettings.setOnClickListener { openVivoBackgroundSettings() }
         binding.btnSaveWechat.setOnClickListener {
             val sender = binding.wechatSender.text?.toString()?.trim().orEmpty()
             Prefs.setWechatSender(this, sender)
@@ -49,6 +52,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.btnStart.setOnClickListener { saveAndStart() }
         binding.btnStop.setOnClickListener {
+            Prefs.setUserStopped(this, true)
             PollingService.stop(this)
             Toast.makeText(this, "已停止", Toast.LENGTH_SHORT).show()
             refreshStatus()
@@ -71,6 +75,13 @@ class MainActivity : AppCompatActivity() {
             WeChatNotificationService.rebind(this)
         }
         refreshStatus()
+        if (PollingService.shouldRun(this)) {
+            try {
+                PollingService.start(this)
+            } catch (e: Exception) {
+                Log.w(TAG, "failed to start PollingService on resume: ${e.message}")
+            }
+        }
     }
 
     private fun syncLockBehaviorSwitches() {
@@ -94,6 +105,17 @@ class MainActivity : AppCompatActivity() {
         val token = binding.token.text?.toString().orEmpty()
         val name = binding.deviceName.text?.toString()?.trim().orEmpty()
 
+        if (url.isEmpty() && token.isEmpty()) {
+            Prefs.setUserStopped(this, false)
+            if (WeChatNotificationService.isEnabled(this)) {
+                PollingService.start(this)
+                Toast.makeText(this, "已启动后台常驻（仅微信触发）", Toast.LENGTH_SHORT).show()
+                refreshStatus()
+            } else {
+                Toast.makeText(this, "请先开启 ④ 微信通知触发，或填写服务器地址和访问口令", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (url.isEmpty() || token.isEmpty()) {
             Toast.makeText(this, "请填写服务器地址和访问口令", Toast.LENGTH_SHORT).show()
             return
@@ -104,6 +126,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         Prefs.saveConfig(this, url, token, name.ifEmpty { Build.MODEL })
+        Prefs.setUserStopped(this, false)
         PollingService.start(this)
         Toast.makeText(this, "已启动后台服务", Toast.LENGTH_SHORT).show()
         refreshStatus()
@@ -151,6 +174,46 @@ class MainActivity : AppCompatActivity() {
         startActivity(intent)
     }
 
+    private fun openVivoBackgroundSettings() {
+        val candidates = listOf(
+            Intent().setComponent(
+                ComponentName(
+                    "com.vivo.permissionmanager",
+                    "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                ),
+            ),
+            Intent().setComponent(
+                ComponentName(
+                    "com.iqoo.secure",
+                    "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager",
+                ),
+            ),
+            Intent().setComponent(
+                ComponentName(
+                    "com.iqoo.secure",
+                    "com.iqoo.secure.MainActivity",
+                ),
+            ),
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName"),
+            ),
+        )
+        for (intent in candidates) {
+            try {
+                startActivity(intent)
+                Toast.makeText(
+                    this,
+                    "请允许「息屏管家」自启动和后台高耗电，并在最近任务里锁定它",
+                    Toast.LENGTH_LONG,
+                ).show()
+                return
+            } catch (_: Exception) {
+                // Try next fallback
+            }
+        }
+    }
+
     private fun maybeRequestNotifications() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -166,7 +229,7 @@ class MainActivity : AppCompatActivity() {
         fun mark(ok: Boolean) = if (ok) "✓" else "✗"
         val sb = StringBuilder()
         sb.appendLine("设备 ID: ${Prefs.deviceId(this)}")
-        sb.appendLine("后台服务: ${if (Prefs.isRunning(this)) "运行中" else "已停止"}")
+        sb.appendLine("后台常驻: ${if (Prefs.isRunning(this)) "运行中" else "已停止"}")
         sb.appendLine("${mark(LockController.isAdminActive(this))} 设备管理员（息屏）")
         sb.appendLine("${mark(LockController.canWriteSettings(this))} 修改系统设置（亮度）")
         sb.appendLine("${mark(pm.isIgnoringBatteryOptimizations(packageName))} 已忽略电池优化")
@@ -177,7 +240,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isNotificationAccessEnabled(): Boolean =
-        Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-            ?.split(":")
-            ?.any { it.startsWith("$packageName/") } == true
+        WeChatNotificationService.isEnabled(this)
+
+    companion object {
+        private const val TAG = "MainActivity"
+    }
 }
