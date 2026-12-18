@@ -29,6 +29,17 @@ class WeChatNotificationService : NotificationListenerService() {
         LockController.performScreenOff(this)
     }
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        if (PollingService.shouldRun(this)) {
+            try {
+                PollingService.start(this)
+            } catch (e: Exception) {
+                Log.w(TAG, "failed to start PollingService on listener connected: ${e.message}")
+            }
+        }
+    }
+
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         rebind(this)

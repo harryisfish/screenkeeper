@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -42,7 +43,13 @@ class PollingService : Service() {
         }
         val configured = Prefs.isConfigured(this)
         val initialText = if (configured) "正在连接服务器…" else "待命中：微信触发（未连接服务器）"
-        ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(initialText), fgType)
+        try {
+            ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(initialText), fgType)
+        } catch (e: Exception) {
+            Log.w(TAG, "startForeground failed: ${e.message}")
+            stopSelf()
+            return START_NOT_STICKY
+        }
         Prefs.setRunning(this, true)
         // Re-arm any persisted schedule immediately in case of a cold start.
         ScheduleManager.rearm(this)
@@ -115,6 +122,7 @@ class PollingService : Service() {
     }
 
     companion object {
+        private const val TAG = "PollingService"
         private const val CHANNEL_ID = "screenkeeper_service"
         private const val NOTIF_ID = 42
 

@@ -42,8 +42,14 @@ object Prefs {
     fun isRunning(context: Context): Boolean =
         sp(context).getBoolean("running", false)
 
-    fun userStopped(context: Context): Boolean =
-        sp(context).getBoolean("userStopped", false)
+    fun userStopped(context: Context): Boolean {
+        val prefs = sp(context)
+        return if (prefs.contains("userStopped")) {
+            prefs.getBoolean("userStopped", false)
+        } else {
+            isConfigured(context) && !isRunning(context)
+        }
+    }
 
     fun setUserStopped(context: Context, value: Boolean) =
         sp(context).edit().putBoolean("userStopped", value).apply()

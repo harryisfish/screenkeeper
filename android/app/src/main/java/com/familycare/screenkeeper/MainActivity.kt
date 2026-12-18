@@ -74,14 +74,16 @@ class MainActivity : AppCompatActivity() {
         if (isNotificationAccessEnabled()) {
             WeChatNotificationService.rebind(this)
         }
-        refreshStatus()
         if (PollingService.shouldRun(this)) {
             try {
                 PollingService.start(this)
             } catch (e: Exception) {
                 Log.w(TAG, "failed to start PollingService on resume: ${e.message}")
             }
+        } else {
+            PollingService.stop(this)
         }
+        refreshStatus()
     }
 
     private fun syncLockBehaviorSwitches() {
@@ -108,6 +110,10 @@ class MainActivity : AppCompatActivity() {
         if (url.isEmpty() && token.isEmpty()) {
             Prefs.setUserStopped(this, false)
             if (WeChatNotificationService.isEnabled(this)) {
+                if (Prefs.isConfigured(this)) {
+                    Prefs.saveConfig(this, "", "", name.ifEmpty { Build.MODEL })
+                    PollingService.stop(this)
+                }
                 PollingService.start(this)
                 Toast.makeText(this, "已启动后台常驻（仅微信触发）", Toast.LENGTH_SHORT).show()
                 refreshStatus()
