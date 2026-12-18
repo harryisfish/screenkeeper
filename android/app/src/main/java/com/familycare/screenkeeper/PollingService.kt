@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -26,6 +27,7 @@ class PollingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var loopJob: Job? = null
+    private var inForeground = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -40,11 +42,22 @@ class PollingService : Service() {
         } else {
             0
         }
-        ServiceCompat.startForeground(this, NOTIF_ID, buildNotification("正在连接服务器…"), fgType)
+        val configured = Prefs.isConfigured(this)
+        val initialText = if (configured) "正在连接服务器…" else "待命中：微信触发（未连接服务器）"
+        try {
+            ServiceCompat.startForeground(this, NOTIF_ID, buildNotification(initialText), fgType)
+            inForeground = true
+        } catch (e: Exception) {
+            Log.w(TAG, "startForeground failed: ${e.message}")
+            if (!inForeground) {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
         Prefs.setRunning(this, true)
         // Re-arm any persisted schedule immediately in case of a cold start.
         ScheduleManager.rearm(this)
-        if (loopJob == null || loopJob?.isActive != true) {
+        if (configured && (loopJob == null || loopJob?.isActive != true)) {
             loopJob = scope.launch { pollLoop() }
         }
         return START_STICKY
@@ -113,8 +126,13 @@ class PollingService : Service() {
     }
 
     companion object {
+        private const val TAG = "PollingService"
         private const val CHANNEL_ID = "screenkeeper_service"
         private const val NOTIF_ID = 42
+
+        fun shouldRun(context: Context): Boolean =
+            !Prefs.userStopped(context) &&
+                (Prefs.isConfigured(context) || WeChatNotificationService.isEnabled(context))
 
         fun start(context: Context) {
             val intent = Intent(context, PollingService::class.java)

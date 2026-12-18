@@ -5,6 +5,7 @@ import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import androidx.core.app.NotificationManagerCompat
 
 /** Optional China-friendly trigger for an explicit WeChat notification command. */
 class WeChatNotificationService : NotificationListenerService() {
@@ -26,6 +27,17 @@ class WeChatNotificationService : NotificationListenerService() {
         lastTriggerMs = now
         Log.i(TAG, "accepted WeChat screen-off notification")
         LockController.performScreenOff(this)
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        if (PollingService.shouldRun(this)) {
+            try {
+                PollingService.start(this)
+            } catch (e: Exception) {
+                Log.w(TAG, "failed to start PollingService on listener connected: ${e.message}")
+            }
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -59,6 +71,9 @@ class WeChatNotificationService : NotificationListenerService() {
             if (expectedSender.isNotEmpty() && trimmedTitle != expectedSender) return false
             return true
         }
+
+        fun isEnabled(context: Context): Boolean =
+            NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
         fun rebind(context: Context) {
             try {
